@@ -1,5 +1,7 @@
 #include "compute/map_grid_node.hpp"
 
+#include <Eigen/Dense>
+
 void MapGridNode::inflateObstacles(const std::vector<std::vector<int>>& raw_grid,
     std::vector<std::vector<int>>& inflated_grid,
     int width, int height, int inflate_radius_cells) {
@@ -65,9 +67,46 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
         RCLCPP_WARN(this->get_logger(), "Goal outside map!");
         return;
     }
-    //注意，这里是经过变换到grid后的起点和终点
+    //注意，这里是经过变换到grid后的起点和终点，A*求解
     std::vector<std::pair<int, int>> path = astar.findPath(inflated_grid, {27, 30}, {gx, gy});
+    // for (auto &point : path) {
+    //     RCLCPP_INFO(this->get_logger(), "%d, %d\n", point.first, point.second);
+    // }
+    //再次变换为世界坐标系的点，用作MiniSnap用
+    std::vector<Eigen::Vector3d> pts;
     for (auto &point : path) {
-        RCLCPP_INFO(this->get_logger(), "%d, %d\n", point.first, point.second);
+        point.first *= 0.05;
+        point.second *= 0.05;
+        pts.emplace_back(point.first, point.second, 0.1);
     }
+    //求解minisanp
+    {
+        tra_.setWaypoints(pts);
+        tra_.solve();
+        tra_.sample();
+        RCLCPP_INFO(this->get_logger(), "The number of sample points is %d.\n", tra_.get_count_());
+    }
+    //这里需要发布计算好的点，供无人机使用
+    {
+        path_.header.stamp = this->now();
+        path_.header.frame_id = "map";
+
+        size_t N = tra_.get_x_().size();
+
+        for (size_t i = 0; i < N; ++i) {
+            geometry_msgs::msg::PoseStamped pose;
+            pose.header = path_.header;
+
+            pose.pose.position.x = tra_.get_x_()[i];
+            pose.pose.position.y = tra_.get_y_()[i];
+            pose.pose.position.z = tra_.get_z_()[i];
+
+            pose.pose.orientation.w = 1.0;  // 不关心朝向
+
+            path_.poses.push_back(pose);
+        }
+
+        path_pub_->publish(path_);
+    }
+    
 }

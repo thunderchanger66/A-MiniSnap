@@ -15,7 +15,11 @@ find_package(geometry_msgs REQUIRED)
 find_package(eigen3_cmake_module REQUIRED)
 find_package(Eigen3 REQUIRED)
 
-add_executable(compute src/start.cpp src/map_grid_node.cpp src/astar.cpp)
+add_executable(compute 
+  src/start.cpp 
+  src/map_grid_node.cpp 
+  src/astar.cpp
+  src/mini_snap.cpp)
 target_include_directories(compute PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
 ament_target_dependencies(compute rclcpp nav_msgs geometry_msgs px4_msgs Eigen3)
 install(TARGETS compute DESTINATION lib/${PROJECT_NAME})

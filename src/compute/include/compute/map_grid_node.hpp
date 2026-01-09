@@ -1,8 +1,10 @@
 #include <rclcpp/rclcpp.hpp>
 #include <nav_msgs/msg/occupancy_grid.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
+#include <nav_msgs/msg/path.hpp>
 
 #include "compute/astar.hpp"
+#include "compute/mini_snap.hpp"
 
 class MapGridNode : public rclcpp::Node {
 public:
@@ -17,6 +19,10 @@ public:
             "/goal_pose",
             10,
             std::bind(&MapGridNode::goalCallback, this, std::placeholders::_1)
+        );
+
+        path_pub_ = this->create_publisher<nav_msgs::msg::Path>(
+            "/computed_path", 10
         );
     }
 
@@ -42,4 +48,11 @@ private:
     //接收goal_pose，为终点
     rclcpp::Subscription<geometry_msgs::msg::PoseStamped>::SharedPtr goal_sub_;
     void goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr msg);
+
+    //MiniSnap
+    TrajectoryMake tra_;
+
+    //发布路径点，直接用nav_msgs::msg::Path
+    rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr path_pub_;
+    nav_msgs::msg::Path path_;
 };
