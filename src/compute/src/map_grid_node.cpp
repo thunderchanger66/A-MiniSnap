@@ -49,7 +49,7 @@ void MapGridNode::mapCallback(const nav_msgs::msg::OccupancyGrid::SharedPtr msg)
     }
 
     //进行膨胀，必须
-    int drone_radius_ = 0.5;
+    double drone_radius_ = 0.2;
     int inflate_radius_cells = static_cast<int>(std::ceil(drone_radius_ / resolution_));
     inflateObstacles(grid_, inflated_grid, width_, height_, inflate_radius_cells);
 
@@ -120,9 +120,7 @@ static std::vector<std::pair<int,int>> simplifyPathVisibility(const std::vector<
 void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr msg) {
     double goal_x = msg->pose.position.x;
     double goal_y = msg->pose.position.y;
-    RCLCPP_INFO(this->get_logger(),
-            "Received goal in frame [%s]: x=%.2f, y=%.2f",
-            msg->header.frame_id.c_str(), goal_x, goal_y);
+    RCLCPP_INFO(this->get_logger(), "Received goal in frame [%s]: x=%.2f, y=%.2f", msg->header.frame_id.c_str(), goal_x, goal_y);
     int gx = static_cast<int>((goal_x - origin_x_) / resolution_);
     int gy = static_cast<int>((goal_y - origin_y_) / resolution_);
     if (gx < 0 || gx >= width_ || gy < 0 || gy >= height_) {
@@ -131,15 +129,12 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
     }
     //注意，这里是经过变换到grid后的起点和终点，A*求解
     std::vector<std::pair<int, int>> path = astar.findPath(inflated_grid, {27, 30}, {gx, gy});
-    // for (auto &point : path) {
-    //     RCLCPP_INFO(this->get_logger(), "%d, %d\n", point.first, point.second);
-    // }
+
     // 简化路径并转换为世界坐标系的点，用作MiniSnap用
     size_t orig_n = path.size();
-    int min_dist_cells = static_cast<int>(std::ceil(0.05 / resolution_)); // 0.5 m threshold
+    int min_dist_cells = static_cast<int>(std::ceil(0.5 / resolution_)); // 0.5 m threshold
     std::vector<std::pair<int,int>> simplified = simplifyPathVisibility(path, inflated_grid, std::max(1, min_dist_cells));
-    RCLCPP_INFO(this->get_logger(), "A* points: %zu -> simplified: %zu (min_dist=%.2fm)",
-        orig_n, simplified.size(), std::max(1, min_dist_cells)*resolution_);
+    RCLCPP_INFO(this->get_logger(), "A* points: %zu -> simplified: %zu (min_dist=%.2fm)", orig_n, simplified.size(), std::max(1, min_dist_cells)*resolution_);
 
     std::vector<Eigen::Vector3d> pts;
     for (auto &p : simplified) {
@@ -149,7 +144,7 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
     }
 
     // 求解 MiniSnap，并记录耗时
-    {
+    if(!pts.empty()) {
         auto t0 = std::chrono::steady_clock::now();
         tra_.setWaypoints(pts);
         tra_.solve();
@@ -160,9 +155,7 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
         long long ms_sample = std::chrono::duration_cast<std::chrono::milliseconds>(t2 - t1).count();
         RCLCPP_INFO(this->get_logger(), "MiniSnap solve=%lld ms, sample=%lld ms, sample_points=%d",
             ms_solve, ms_sample, tra_.get_count_());
-    }
-    //这里需要发布计算好的点，供无人机使用
-    {
+        //这里需要发布计算好的点，供无人机使用
         path_.header.stamp = this->now();
         path_.header.frame_id = "map";
 
