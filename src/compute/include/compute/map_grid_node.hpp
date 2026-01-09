@@ -38,7 +38,7 @@ private:
     //避障需要膨胀后
     std::vector<std::vector<int>> inflated_grid;
     //膨胀函数
-    void inflateObstacles(const std::vector<std::vector<int>>& raw_grid, std::vector<std::vector<int>>& inflated_grid, int width, int height, int inflate_radius_cells);
+    void inflateObstacles(int inflate_radius_cells);
 
     //A*
     Astar astar;

@@ -5,18 +5,18 @@
 #include <cmath>
 #include <algorithm>
 
-void MapGridNode::inflateObstacles(const std::vector<std::vector<int>>& raw_grid, std::vector<std::vector<int>>& inflated_grid, int width, int height, int inflate_radius_cells) {
-    inflated_grid.assign(height, std::vector<int>(width, 0));
-    for (int y = 0; y < height; ++y) {
-        for (int x = 0; x < width; ++x) {
+void MapGridNode::inflateObstacles(int inflate_radius_cells) {
+    inflated_grid.assign(height_, std::vector<int>(width_, 0));
+    for (int y = 0; y < height_; ++y) {
+        for (int x = 0; x < width_; ++x) {
             // 原始障碍
-            if (raw_grid[y][x] < 0 || raw_grid[y][x] > 50) {
+            if (grid_[y][x] < 0 || grid_[y][x] > 50) {
                 // 在半径内膨胀
                 for (int dy = -inflate_radius_cells; dy <= inflate_radius_cells; ++dy) {
                     for (int dx = -inflate_radius_cells; dx <= inflate_radius_cells; ++dx) {
                         int ny = y + dy;
                         int nx = x + dx;
-                        if (nx < 0 || nx >= width || ny < 0 || ny >= height)
+                        if (nx < 0 || nx >= width_ || ny < 0 || ny >= height_)
                             continue;
                         // 圆形膨胀
                         if (dx*dx + dy*dy <= inflate_radius_cells * inflate_radius_cells) {
@@ -48,7 +48,7 @@ void MapGridNode::mapCallback(const nav_msgs::msg::OccupancyGrid::SharedPtr msg)
 
     //进行膨胀，必须
     int inflate_radius_cells = std::ceil((drone_radius_ + 0.5 * resolution_) / resolution_);
-    inflateObstacles(grid_, inflated_grid, width_, height_, inflate_radius_cells);
+    inflateObstacles(inflate_radius_cells);
 
     RCLCPP_INFO(this->get_logger(),
         "Map received: %d x %d, resolution=%.2f",
