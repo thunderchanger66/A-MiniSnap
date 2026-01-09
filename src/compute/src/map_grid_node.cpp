@@ -18,7 +18,7 @@ void MapGridNode::inflateObstacles(const std::vector<std::vector<int>>& raw_grid
                         int nx = x + dx;
                         if (nx < 0 || nx >= width || ny < 0 || ny >= height)
                             continue;
-                        // 圆形膨胀（推荐）
+                        // 圆形膨胀
                         if (dx*dx + dy*dy <= inflate_radius_cells * inflate_radius_cells) {
                             inflated_grid[ny][nx] = 1;
                         }
@@ -47,8 +47,7 @@ void MapGridNode::mapCallback(const nav_msgs::msg::OccupancyGrid::SharedPtr msg)
     }
 
     //进行膨胀，必须
-    double drone_radius_ = 0.2;
-    int inflate_radius_cells = static_cast<int>(std::ceil(drone_radius_ / resolution_));
+    int inflate_radius_cells = std::ceil((drone_radius_ + 0.5 * resolution_) / resolution_);
     inflateObstacles(grid_, inflated_grid, width_, height_, inflate_radius_cells);
 
     RCLCPP_INFO(this->get_logger(),
@@ -80,99 +79,141 @@ static bool lineFree(const std::vector<std::vector<int>>& grid, int x0, int y0, 
     return true;
 }
 
-// Simplify path by greedily selecting the farthest visible waypoint (with optional min distance)
-static std::vector<std::pair<int,int>> simplifyPathVisibility(const std::vector<std::pair<int,int>>& path,
-    const std::vector<std::vector<int>>& grid, int min_dist_cells) {
+static double pointLineDistance(const std::pair<int,int>& p, const std::pair<int,int>& a, const std::pair<int,int>& b) { 
+    double x = p.first; double y = p.second; 
+    double x1 = a.first; double y1 = a.second; 
+    double x2 = b.first; double y2 = b.second; 
+    double dx = x2 - x1; double dy = y2 - y1; 
+    if (dx*dx + dy*dy < 1e-6) return std::hypot(x - x1, y - y1); 
+    double t = ((x - x1)*dx + (y - y1)*dy) / (dx*dx + dy*dy); 
+    t = std::clamp(t, 0.0, 1.0); 
+    double proj_x = x1 + t * dx; 
+    double proj_y = y1 + t * dy; 
+    return std::hypot(x - proj_x, y - proj_y); 
+}
+
+static void rdpRecursiveSafe(const std::vector<std::pair<int,int>>& path, size_t s, size_t e, double eps, const std::vector<std::vector<int>>& grid, std::vector<bool>& keep) {
+    if (e <= s + 1) return;
+
+    // 如果首尾不可直达，禁止合并
+    if (!lineFree(grid,
+        path[s].first, path[s].second,
+        path[e].first, path[e].second))
+    {
+        size_t mid = (s + e) / 2;
+        keep[mid] = true;
+        rdpRecursiveSafe(path, s, mid, eps, grid, keep);
+        rdpRecursiveSafe(path, mid, e, eps, grid, keep);
+        return;
+    }
+
+    double max_dist = 0.0;
+    size_t idx = s;
+
+    for (size_t i = s + 1; i < e; ++i) {
+        double d = pointLineDistance(path[i], path[s], path[e]);
+        if (d > max_dist) {
+            max_dist = d;
+            idx = i;
+        }
+    }
+
+    if (max_dist > eps) {
+        keep[idx] = true;
+        rdpRecursiveSafe(path, s, idx, eps, grid, keep);
+        rdpRecursiveSafe(path, idx, e, eps, grid, keep);
+    }
+}
+
+static std::vector<std::pair<int,int>> simplifyPathRDP(const std::vector<std::pair<int,int>>& path, const std::vector<std::vector<int>>& grid, double epsilon_cells){
+    if (path.size() < 2) return path;
+
+    std::vector<bool> keep(path.size(), false);
+    keep.front() = true;
+    keep.back()  = true;
+
+    rdpRecursiveSafe(path, 0, path.size()-1,
+                     epsilon_cells, grid, keep);
+
     std::vector<std::pair<int,int>> out;
-    if (path.empty()) return out;
+    for (size_t i = 0; i < path.size(); ++i)
+        if (keep[i]) out.push_back(path[i]);
+
+    return out;
+}
+
+static void splitSegmentRecursive(const std::pair<int,int>& a, const std::pair<int,int>& b, const std::vector<std::vector<int>>& grid, std::vector<std::pair<int,int>>& out) {
+    if (lineFree(grid, a.first,a.second, b.first,b.second)) {
+        out.push_back(b);
+        return;
+    }
+
+    // 再切
+    std::pair<int,int> mid{(a.first + b.first)/2, (a.second + b.second)/2};
+
+    // 防止死循环
+    if (mid == a || mid == b) {
+        out.push_back(b);
+        return;
+    }
+
+    splitSegmentRecursive(a, mid, grid, out);
+    splitSegmentRecursive(mid, b, grid, out);
+}
+
+static std::vector<std::pair<int,int>> splitUnsafeSegments(const std::vector<std::pair<int,int>>& path, const std::vector<std::vector<int>>& grid) {
+    std::vector<std::pair<int,int>> out;
     out.push_back(path.front());
-    size_t cur = 0;
-    while (cur < path.size() - 1) {
-        size_t next = cur + 1;
-        // try to find farthest reachable point with distance >= min_dist_cells
-        for (size_t j = path.size() - 1; j > cur; --j) {
-            int dx = path[j].first - path[cur].first;
-            int dy = path[j].second - path[cur].second;
-            if (dx*dx + dy*dy < min_dist_cells * min_dist_cells) continue;
-            if (lineFree(grid, path[cur].first, path[cur].second, path[j].first, path[j].second)) {
-                next = j;
-                break;
-            }
-        }
-        // if no far point found due to min_dist constraint, try without distance constraint
-        if (next == cur + 1) {
-            for (size_t j = path.size() - 1; j > cur; --j) {
-                if (lineFree(grid, path[cur].first, path[cur].second, path[j].first, path[j].second)) {
-                    next = j;
-                    break;
-                }
-            }
-        }
-        // fallback to next point
-        out.push_back(path[next]);
-        cur = next;
+
+    for (size_t i = 1; i < path.size(); ++i) {
+        splitSegmentRecursive(out.back(), path[i], grid, out);
     }
     return out;
 }
 
 void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr msg) {
-    double goal_x = msg->pose.position.x;
-    double goal_y = msg->pose.position.y;
-    RCLCPP_INFO(this->get_logger(), "Received goal in frame [%s]: x=%.2f, y=%.2f", msg->header.frame_id.c_str(), goal_x, goal_y);
-    int gx = static_cast<int>((goal_x - origin_x_) / resolution_);
-    int gy = static_cast<int>((goal_y - origin_y_) / resolution_);
-    if (gx < 0 || gx >= width_ || gy < 0 || gy >= height_) {
-        RCLCPP_WARN(this->get_logger(), "Goal outside map!");
-        return;
-    }
-    //注意，这里是经过变换到grid后的起点和终点，A*求解
-    std::vector<std::pair<int, int>> path = astar.findPath(inflated_grid, {27, 30}, {gx, gy});
+    int gx = (msg->pose.position.x - origin_x_) / resolution_;
+    int gy = (msg->pose.position.y - origin_y_) / resolution_;
 
-    // 简化路径并转换为世界坐标系的点，用作MiniSnap用
-    size_t orig_n = path.size();
-    int min_dist_cells = static_cast<int>(std::ceil(0.1 / resolution_)); // 0.5 m threshold
-    std::vector<std::pair<int,int>> simplified = simplifyPathVisibility(path, inflated_grid, std::max(1, min_dist_cells));
-    RCLCPP_INFO(this->get_logger(), "A* points: %zu -> simplified: %zu (min_dist=%.2fm)", orig_n, simplified.size(), std::max(1, min_dist_cells)*resolution_);
+    auto raw_path = astar.findPath(inflated_grid, {27, 30}, {gx, gy});
+    if (raw_path.size() < 2) return;
 
+    // ===== 1. RDP 简化 =====
+    double epsilon_cells = std::max(1.0, drone_radius_ / resolution_);
+
+    auto simplified = simplifyPathRDP(raw_path, inflated_grid, epsilon_cells);
+
+    // ===== 2. 防穿障切分 =====
+    auto safe_path = splitUnsafeSegments(simplified, inflated_grid);
+
+    // ===== 3. 转为世界坐标 =====
     std::vector<Eigen::Vector3d> pts;
-    for (auto &p : simplified) {
-        double wx = (p.first + 0.5) * resolution_ + origin_x_; // cell center
+    for (auto &p : safe_path) {
+        double wx = (p.first + 0.5) * resolution_ + origin_x_;
         double wy = (p.second + 0.5) * resolution_ + origin_y_;
         pts.emplace_back(wx, wy, 0.1);
     }
 
+    // ===== 4. MiniSnap =====
+    tra_.clear();
+    tra_.setWaypoints(pts);
+    tra_.solve();
+    tra_.sample();
+
+    // ===== 5. 发布 =====
     path_.poses.clear();
-    // 求解 MiniSnap，并记录耗时
-    if(!pts.empty()) {
-        auto t0 = std::chrono::steady_clock::now();
-        tra_.setWaypoints(pts);
-        tra_.solve();
-        auto t1 = std::chrono::steady_clock::now();
-        tra_.sample();
-        auto t2 = std::chrono::steady_clock::now();
-        long long ms_solve = std::chrono::duration_cast<std::chrono::milliseconds>(t1 - t0).count();
-        long long ms_sample = std::chrono::duration_cast<std::chrono::milliseconds>(t2 - t1).count();
-        RCLCPP_INFO(this->get_logger(), "MiniSnap solve=%lld ms, sample=%lld ms, sample_points=%d",
-            ms_solve, ms_sample, tra_.get_count_());
-        //这里需要发布计算好的点，供无人机使用
-        path_.header.stamp = this->now();
-        path_.header.frame_id = "map";
+    path_.header.frame_id = "map";
+    path_.header.stamp = now();
 
-        size_t N = tra_.get_x_().size();
-        for (size_t i = 0; i < N; ++i) {
-            geometry_msgs::msg::PoseStamped pose;
-            pose.header = path_.header;
-
-            pose.pose.position.x = tra_.get_x_()[i];
-            pose.pose.position.y = tra_.get_y_()[i];
-            pose.pose.position.z = tra_.get_z_()[i];
-
-            pose.pose.orientation.w = 1.0;  // 不关心朝向
-
-            path_.poses.push_back(pose);
-        }
-
-        path_pub_->publish(path_);
+    for (size_t i = 0; i < tra_.get_x_().size(); ++i) {
+        geometry_msgs::msg::PoseStamped pose;
+        pose.header = path_.header;
+        pose.pose.position.x = tra_.get_x_()[i];
+        pose.pose.position.y = tra_.get_y_()[i];
+        pose.pose.position.z = tra_.get_z_()[i];
+        pose.pose.orientation.w = 1.0;
+        path_.poses.push_back(pose);
     }
-    
+
+    path_pub_->publish(path_);
 }

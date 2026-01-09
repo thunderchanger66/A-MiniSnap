@@ -22,22 +22,14 @@ public:
 
     void solve();
 
-    // Eigen::VectorXd get_coeff_x_() { return coeff_x_; }
-    // Eigen::VectorXd get_coeff_y_() { return coeff_y_; }
-    // Eigen::VectorXd get_coeff_z_() { return coeff_z_; }
-    // //前n_coeff_ * n_seg_是x，以此类推
-    // Eigen::VectorXd get_coeff_xyz_() {
-    //     Eigen::VectorXd coeff_xyz_(n_coeff_ * n_seg_ * 3);
-    //     coeff_xyz_ << coeff_x_, coeff_y_, coeff_z_;
-    //     return coeff_xyz_;
-    // }
-
     std::vector<double> get_x_() { return sample_x_; }
     std::vector<double> get_y_() { return sample_y_; }
     std::vector<double> get_z_() { return sample_z_; }
     int get_count_() { return count; }
 
     void sample(double dt = 0.1);//最重要的函数，计算采样后的值 默认100ms
+
+    void clear() {sample_x_.clear();sample_y_.clear();sample_z_.clear();count = 0;}
 
 private:
     int order_;//阶数

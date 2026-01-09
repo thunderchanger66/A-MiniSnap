@@ -53,4 +53,6 @@ private:
     //发布路径点，直接用nav_msgs::msg::Path
     rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr path_pub_;
     nav_msgs::msg::Path path_;
+
+    double drone_radius_ = 0.3;
 };

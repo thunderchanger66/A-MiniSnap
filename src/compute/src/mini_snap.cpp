@@ -26,13 +26,6 @@ void TrajectoryMake::setWaypoints(const std::vector<Eigen::Vector3d>& pts) {
     }
 }
 
-//下面这个可以不要了
-// void TrajectoryMake::setSegmentTimes(const std::vector<double>& times) {
-//     //T_ = times;
-//     n_seg_ = times.size();//段数就是时间的段数
-
-// }
-
 Eigen::MatrixXd TrajectoryMake::computeQ(double T) {
     Eigen::MatrixXd Q = Eigen::MatrixXd::Zero(n_coeff_, n_coeff_);
     for (int i = 4; i < n_coeff_; i++)
