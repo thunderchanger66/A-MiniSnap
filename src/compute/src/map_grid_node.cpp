@@ -5,9 +5,7 @@
 #include <cmath>
 #include <algorithm>
 
-void MapGridNode::inflateObstacles(const std::vector<std::vector<int>>& raw_grid,
-    std::vector<std::vector<int>>& inflated_grid,
-    int width, int height, int inflate_radius_cells) {
+void MapGridNode::inflateObstacles(const std::vector<std::vector<int>>& raw_grid, std::vector<std::vector<int>>& inflated_grid, int width, int height, int inflate_radius_cells) {
     inflated_grid.assign(height, std::vector<int>(width, 0));
     for (int y = 0; y < height; ++y) {
         for (int x = 0; x < width; ++x) {
@@ -132,7 +130,7 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
 
     // 简化路径并转换为世界坐标系的点，用作MiniSnap用
     size_t orig_n = path.size();
-    int min_dist_cells = static_cast<int>(std::ceil(0.5 / resolution_)); // 0.5 m threshold
+    int min_dist_cells = static_cast<int>(std::ceil(0.1 / resolution_)); // 0.5 m threshold
     std::vector<std::pair<int,int>> simplified = simplifyPathVisibility(path, inflated_grid, std::max(1, min_dist_cells));
     RCLCPP_INFO(this->get_logger(), "A* points: %zu -> simplified: %zu (min_dist=%.2fm)", orig_n, simplified.size(), std::max(1, min_dist_cells)*resolution_);
 
@@ -143,6 +141,7 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
         pts.emplace_back(wx, wy, 0.1);
     }
 
+    path_.poses.clear();
     // 求解 MiniSnap，并记录耗时
     if(!pts.empty()) {
         auto t0 = std::chrono::steady_clock::now();
@@ -160,7 +159,6 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
         path_.header.frame_id = "map";
 
         size_t N = tra_.get_x_().size();
-        path_.poses.clear();
         for (size_t i = 0; i < N; ++i) {
             geometry_msgs::msg::PoseStamped pose;
             pose.header = path_.header;
