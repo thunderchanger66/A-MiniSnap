@@ -46,7 +46,7 @@ void MapGridNode::mapCallback(const nav_msgs::msg::OccupancyGrid::SharedPtr msg)
     }
 
     //进行膨胀，必须
-    int drone_radius_ = 0.2;
+    int drone_radius_ = 0.5;
     int inflate_radius_cells = static_cast<int>(std::ceil(drone_radius_ / resolution_));
     inflateObstacles(grid_, inflated_grid, width_, height_, inflate_radius_cells);
 
@@ -86,6 +86,7 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
         tra_.sample();
         RCLCPP_INFO(this->get_logger(), "The number of sample points is %d.\n", tra_.get_count_());
     }
+    path_.poses.clear();
     //这里需要发布计算好的点，供无人机使用
     {
         path_.header.stamp = this->now();
