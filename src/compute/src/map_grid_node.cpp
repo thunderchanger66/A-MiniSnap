@@ -74,10 +74,10 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
     // }
     //再次变换为世界坐标系的点，用作MiniSnap用
     std::vector<Eigen::Vector3d> pts;
-    for (auto &point : path) {
-        point.first *= 0.05;
-        point.second *= 0.05;
-        pts.emplace_back(point.first, point.second, 0.1);
+    for (auto &p : path) {
+        double wx = (p.first + 0.5) * resolution_ + origin_x_; // cell center
+        double wy = (p.second + 0.5) * resolution_ + origin_y_;
+        pts.emplace_back(wx, wy, 0.1);
     }
     //求解minisanp
     {
