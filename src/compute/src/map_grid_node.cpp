@@ -191,7 +191,7 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
     for (auto &p : safe_path) {
         double wx = (p.first + 0.5) * resolution_ + origin_x_;
         double wy = (p.second + 0.5) * resolution_ + origin_y_;
-        pts.emplace_back(wx, wy, 0.1);
+        pts.emplace_back(wx, wy, 0.5);
     }
 
     // ===== 4. MiniSnap =====

@@ -2,6 +2,7 @@
 #include <nav_msgs/msg/occupancy_grid.hpp>
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <nav_msgs/msg/path.hpp>
+#include "px4_msgs/msg/vehicle_odometry.hpp"
 
 #include "compute/astar.hpp"
 #include "compute/mini_snap.hpp"
@@ -55,4 +56,8 @@ private:
     nav_msgs::msg::Path path_;
 
     double drone_radius_ = 0.3;
+
+    //当前位置(2D)
+    std::pair<int, int> pos_now_;
+
 };

@@ -51,5 +51,5 @@ def generate_launch_description():
         map_server,
         lifecycle_manager,
         rviz,
-        #spawn_env
+        spawn_env
     ])
