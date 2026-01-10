@@ -171,15 +171,8 @@ static std::vector<std::pair<int,int>> splitUnsafeSegments(const std::vector<std
     return out;
 }
 
-void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr msg) {
-    int gx = (msg->pose.position.x - origin_x_) / resolution_;
-    int gy = (msg->pose.position.y - origin_y_) / resolution_;
-    if (end) {//如果是结束信号，那么就返回初始位置
-        gx = (first_place[0] - origin_x_) / resolution_;
-        gy = (first_place[1] - origin_y_) / resolution_;
-    }
-
-    auto raw_path = astar.findPath(inflated_grid, pos_now_, {gx, gy});
+void MapGridNode::tra_plan(std::pair<int, int>& TO) {
+    auto raw_path = astar.findPath(inflated_grid, pos_now_, {TO.first, TO.second});
     if (raw_path.size() < 2) return;
 
     // ===== 1. RDP 简化 =====
@@ -222,6 +215,14 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
     path_pub_->publish(path_);
 }
 
+
+void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr msg) {
+    int gx = (msg->pose.position.x - origin_x_) / resolution_;
+    int gy = (msg->pose.position.y - origin_y_) / resolution_;
+    std::pair<int, int> g = {gx, gy};
+    tra_plan(g);
+}
+
 void MapGridNode::poscallback(const px4_msgs::msg::VehicleOdometry::SharedPtr msg) {
     pos_now_.second = (msg->position[0] - origin_x_) / resolution_;
     pos_now_.first = (msg->position[1] - origin_y_) / resolution_;
@@ -230,5 +231,9 @@ void MapGridNode::poscallback(const px4_msgs::msg::VehicleOdometry::SharedPtr ms
 void MapGridNode::end_callback(const std_msgs::msg::Bool::SharedPtr msg) {
     if (!msg->data) {
         end = true;
+        int gx = (first_place[0] - origin_x_) / resolution_;
+        int gy = (first_place[1] - origin_y_) / resolution_;
+        std::pair<int, int> g = {gx, gy};
+        tra_plan(g);
     }
 }

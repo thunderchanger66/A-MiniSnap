@@ -89,4 +89,7 @@ private:
     rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr end_subscription;
     void end_callback(const std_msgs::msg::Bool::SharedPtr msg);
     bool end;//结束
+
+    //路径规划总结成一个函数，需要在每次goalcallback和结束时调用
+    void tra_plan(std::pair<int, int>& TO);
 };

@@ -53,7 +53,7 @@ void ToFly::publish_trajectory_setpoint()
         msg.position = {0.0, 0.0, 0.0};
         msg.yaw = -3.14;
     }
-    else if(!start && (std::abs(y_pos_[idx]) < 0.1) && (std::abs(x_pos_[idx]) < 0.1) && (std::abs(z_pos_[idx]) < 0.1)) {
+    if(!start && (std::abs(y_pos_[idx]) < 0.1) && (std::abs(x_pos_[idx]) < 0.1) && (std::abs(z_pos_[idx]) < 0.1)) {
         disarm();
     }
 
