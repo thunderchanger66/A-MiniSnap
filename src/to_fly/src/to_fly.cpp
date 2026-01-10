@@ -39,8 +39,8 @@ void ToFly::publish_trajectory_setpoint()
 	px4_msgs::msg::TrajectorySetpoint msg{};
     int idx = std::min(traj_index, (int)x_pos_.size() - 1);
     //!!!!!!忘记了ROS与PX4的坐标表示不一样，Z轴反过来的，一开始飞机不动，是Z轴没加负号
-	msg.position = {(float)x_pos_[idx], -(float)y_pos_[idx], -(float)z_pos_[idx]};
-    RCLCPP_INFO(this->get_logger(), "Position is %f, %f, %f\n", msg.position[0], msg.position[1], msg.position[2]);
+	msg.position = {(float)y_pos_[idx], (float)x_pos_[idx], -(float)z_pos_[idx]};
+    //RCLCPP_INFO(this->get_logger(), "Position is %f, %f, %f\n", msg.position[0], msg.position[1], msg.position[2]);
     traj_index++;
 	msg.yaw = std::atan2(y_pos_[idx], x_pos_[idx]); // [-PI:PI]
 	msg.timestamp = this->get_clock()->now().nanoseconds() / 1000;
@@ -49,7 +49,7 @@ void ToFly::publish_trajectory_setpoint()
 }
 
 void ToFly::path_callback(const nav_msgs::msg::Path::SharedPtr msg) {
-    start = true;
+    goal_flag = true;
     traj_index = 0;
     size_t size = msg->poses.size();
     x_pos_.clear();
@@ -64,4 +64,17 @@ void ToFly::path_callback(const nav_msgs::msg::Path::SharedPtr msg) {
         z_pos_.push_back(msg->poses.at(i).pose.position.z);
     }
     RCLCPP_INFO(this->get_logger(), "Received path with %zu poses", size);
+}
+
+//启动信号
+void ToFly::start_callback(const std_msgs::msg::Bool::SharedPtr msg) {
+    if (msg->data) start = true;
+}
+
+void ToFly::publish_initial_tra() {
+    px4_msgs::msg::TrajectorySetpoint msg{};
+    msg.position = {0.0, 0.0, -0.5};
+    msg.yaw = -3.14;
+    msg.timestamp = this->get_clock()->now().nanoseconds() / 1000;
+    trajectory_setpoint_publisher_->publish(msg);
 }

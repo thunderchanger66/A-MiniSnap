@@ -11,6 +11,7 @@ find_package(rclcpp REQUIRED)
 find_package(px4_msgs REQUIRED)
 find_package(nav_msgs REQUIRED)
 find_package(geometry_msgs REQUIRED)
+find_package(std_msgs REQUIRED)
 
 find_package(eigen3_cmake_module REQUIRED)
 find_package(Eigen3 REQUIRED)
@@ -21,7 +22,7 @@ add_executable(compute
   src/astar.cpp
   src/mini_snap.cpp)
 target_include_directories(compute PRIVATE ${CMAKE_CURRENT_SOURCE_DIR}/include)
-ament_target_dependencies(compute rclcpp nav_msgs geometry_msgs px4_msgs Eigen3)
+ament_target_dependencies(compute rclcpp nav_msgs geometry_msgs px4_msgs Eigen3 std_msgs)
 install(TARGETS compute DESTINATION lib/${PROJECT_NAME})
 
 if(BUILD_TESTING)

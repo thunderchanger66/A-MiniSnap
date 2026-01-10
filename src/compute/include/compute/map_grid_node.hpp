@@ -25,6 +25,16 @@ public:
         path_pub_ = this->create_publisher<nav_msgs::msg::Path>(
             "/computed_path", 10
         );
+
+        rmw_qos_profile_t qos_profile = rmw_qos_profile_sensor_data;
+        auto qos = rclcpp::QoS(rclcpp::QoSInitialization(qos_profile.history, 5), qos_profile);
+        pos_sub = this->create_subscription<px4_msgs::msg::VehicleOdometry>(
+            "fmu/out/vehicle_odometry", qos, 
+            std::bind(&MapGridNode::poscallback, this, std::placeholders::_1)
+        );
+        pos_now_ = {0, 0};
+        first_place = {0, 0, 0};
+        if_initial_place = true;
     }
 
 private:
@@ -55,9 +65,17 @@ private:
     rclcpp::Publisher<nav_msgs::msg::Path>::SharedPtr path_pub_;
     nav_msgs::msg::Path path_;
 
-    double drone_radius_ = 0.3;
+    //无人机半径
+    double drone_radius_ = 0.4;
 
     //当前位置(2D)
     std::pair<int, int> pos_now_;
+    rclcpp::Subscription<px4_msgs::msg::VehicleOdometry>::SharedPtr pos_sub;
+    void poscallback(const px4_msgs::msg::VehicleOdometry::SharedPtr msg);
+    //还要一个初始位置
+    std::vector<float> first_place;
+    bool if_initial_place;
 
+    //设定无人机高度
+    double height = 0.5;
 };

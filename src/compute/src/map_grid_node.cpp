@@ -175,7 +175,7 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
     int gx = (msg->pose.position.x - origin_x_) / resolution_;
     int gy = (msg->pose.position.y - origin_y_) / resolution_;
 
-    auto raw_path = astar.findPath(inflated_grid, {27, 30}, {gx, gy});
+    auto raw_path = astar.findPath(inflated_grid, pos_now_, {gx, gy});
     if (raw_path.size() < 2) return;
 
     // ===== 1. RDP 简化 =====
@@ -191,7 +191,7 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
     for (auto &p : safe_path) {
         double wx = (p.first + 0.5) * resolution_ + origin_x_;
         double wy = (p.second + 0.5) * resolution_ + origin_y_;
-        pts.emplace_back(wx, wy, 0.5);
+        pts.emplace_back(wx, wy, height);
     }
 
     // ===== 4. MiniSnap =====
@@ -217,3 +217,15 @@ void MapGridNode::goalCallback(const geometry_msgs::msg::PoseStamped::SharedPtr 
 
     path_pub_->publish(path_);
 }
+
+void MapGridNode::poscallback(const px4_msgs::msg::VehicleOdometry::SharedPtr msg) {
+    pos_now_.second = (msg->position[0] - origin_x_) / resolution_;
+    pos_now_.first = (msg->position[1] - origin_y_) / resolution_;
+    if (if_initial_place) {
+        first_place[0] = msg->position[0];
+        first_place[1] = -msg->position[1];
+        first_place[2] = -msg->position[2];
+        if_initial_place = false;
+    }
+}
+

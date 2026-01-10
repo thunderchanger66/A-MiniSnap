@@ -11,6 +11,7 @@
 #include "px4_msgs/msg/vehicle_command.hpp"
 #include "px4_msgs/msg/vehicle_odometry.hpp"
 #include "nav_msgs/msg/path.hpp"
+#include "std_msgs/msg/bool.hpp"
 
 /*待优化
 1.命令行坐标输入 //完成，传入整个数组，在每三个解析即可
@@ -34,18 +35,28 @@ public:
             std::bind(&ToFly::path_callback, this, std::placeholders::_1)
         );
 
+        //接收启动信号
+        start_subscription = this->create_subscription<std_msgs::msg::Bool>(
+            "/START", 10,
+            std::bind(&ToFly::start_callback, this, std::placeholders::_1)
+        );
+
         start = false;
+        goal_flag = false;
         offboard_setpoint_counter_ = 0;
         auto timer_callback = [this]() -> void {
-            if (offboard_setpoint_counter_ == 10) {
-                this->publish_vehicle_command(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_DO_SET_MODE, 1, 6);
-                this->arm();
-            }
-
             publish_offboard_control_mode();
-            publish_trajectory_setpoint();
-
-            if (offboard_setpoint_counter_ < 11) offboard_setpoint_counter_++;
+            if (goal_flag) {
+                publish_trajectory_setpoint();
+            }
+            else if (start) {
+                if (offboard_setpoint_counter_ == 10) {
+                    this->publish_vehicle_command(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_DO_SET_MODE, 1, 6);
+                    this->arm();
+                }
+                publish_initial_tra();
+                if (offboard_setpoint_counter_ < 11) offboard_setpoint_counter_++;
+            }
         };
         timer_ = this->create_wall_timer(std::chrono::milliseconds(100), timer_callback);
     }
@@ -73,5 +84,13 @@ private:
     //接收路径点
     rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr path_subription_;
     void path_callback(const nav_msgs::msg::Path::SharedPtr msg);
-    bool start;
+    //路径信号
+    bool goal_flag;
+
+    //需要设定启动信号，接收、
+    rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr start_subscription;
+    void start_callback(const std_msgs::msg::Bool::SharedPtr msg);
+    bool start;//启动信号
+    //启动初始升空部分，接收到信号后直接启动
+    void publish_initial_tra();
 };
