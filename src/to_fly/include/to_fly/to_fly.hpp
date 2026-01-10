@@ -42,10 +42,8 @@ public:
                 this->arm();
             }
 
-            if (start) {
-                publish_offboard_control_mode();
-                publish_trajectory_setpoint();
-            }
+            publish_offboard_control_mode();
+            publish_trajectory_setpoint();
 
             if (offboard_setpoint_counter_ < 11) offboard_setpoint_counter_++;
         };
@@ -71,9 +69,6 @@ private:
 
     //真正的离散的路径点
     std::vector<double> x_pos_, y_pos_, z_pos_;
-
-    rclcpp::Subscription<px4_msgs::msg::VehicleOdometry>::SharedPtr vehicle_odometry_subscription_;
-    void vehicle_odometry_subscription_callback(const px4_msgs::msg::VehicleOdometry::UniquePtr msg);
 
     //接收路径点
     rclcpp::Subscription<nav_msgs::msg::Path>::SharedPtr path_subription_;
