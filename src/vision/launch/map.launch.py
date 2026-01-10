@@ -6,7 +6,7 @@ import os
 def generate_launch_description():
     pkg_vision = get_package_share_directory('vision')
     map_file = os.path.join(pkg_vision, 'maps', 'map.yaml')
-    rviz_config = os.path.join(pkg_vision, 'rviz', 'map4.rviz')
+    rviz_config = os.path.join(pkg_vision, 'rviz', 'map5.rviz')
     urdf_file_env = os.path.join(pkg_vision, 'urdf', 'env.urdf')
 
     map_server = Node(
