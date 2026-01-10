@@ -44,14 +44,13 @@ void ToFly::publish_trajectory_setpoint()
 	px4_msgs::msg::TrajectorySetpoint msg{};
     int idx = std::min(traj_index, (int)x_pos_.size() - 1);
     //!!!!!!忘记了ROS与PX4的坐标表示不一样，Z轴反过来的，一开始飞机不动，是Z轴没加负号
+    //这里xy反了过来
 	msg.position = {(float)y_pos_[idx], (float)x_pos_[idx], -(float)z_pos_[idx]};
     //RCLCPP_INFO(this->get_logger(), "Position is %f, %f, %f\n", msg.position[0], msg.position[1], msg.position[2]);
     traj_index++;
 	msg.yaw = std::atan2(y_pos_[idx], x_pos_[idx]); // [-PI:PI]
 
     if (!start && (std::abs(y_pos_[idx]) < 0.1) && (std::abs(x_pos_[idx]) < 0.1)) {
-        msg.position = {0.0, 0.0, 0.0};
-        msg.yaw = -3.14;
         landed = true;
     }
 

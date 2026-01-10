@@ -30,8 +30,16 @@ def generate_launch_description():
         output='screen'
     )
 
+    pos_use = Node(
+        package='pos_use',
+        executable='pos_use',
+        name='pos_use',
+        output='screen'
+    )
+
     return LaunchDescription([
         vision,
         compute,
-        to_fly
+        to_fly,
+        pos_use
     ])

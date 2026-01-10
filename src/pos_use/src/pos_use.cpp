@@ -31,8 +31,8 @@ void PosUse::vehicle_odometry_sub_callback(const px4_msgs::msg::VehicleOdometry:
     pose.header.frame_id = "map";
     pose.header.stamp = this->now();
 
-    pose.pose.position.x = msg->position[0];
-    pose.pose.position.y = -msg->position[1];
+    pose.pose.position.x = msg->position[1];
+    pose.pose.position.y = msg->position[0];
     pose.pose.position.z = -msg->position[2];
 
     path_.header.stamp = pose.header.stamp;
