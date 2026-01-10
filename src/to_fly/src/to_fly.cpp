@@ -52,7 +52,7 @@ void ToFly::publish_trajectory_setpoint()
     if (!start && (std::abs(y_pos_[idx]) < 0.1) && (std::abs(x_pos_[idx]) < 0.1)) {
         msg.position = {0.0, 0.0, 0.0};
         msg.yaw = -3.14;
-        disarm();
+        landed = true;
     }
 
 	msg.timestamp = this->get_clock()->now().nanoseconds() / 1000;

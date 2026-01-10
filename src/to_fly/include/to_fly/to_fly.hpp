@@ -43,10 +43,15 @@ public:
 
         start = false;
         goal_flag = false;
+        landed = false;
         offboard_setpoint_counter_ = 0;
         auto timer_callback = [this]() -> void {
             publish_offboard_control_mode();
-            if (goal_flag) {
+            if (landed) {
+                this->publish_vehicle_command(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_NAV_LAND);
+                this->disarm();
+            }
+            else if (goal_flag) {
                 publish_trajectory_setpoint();
             }
             else if (start) {
@@ -94,4 +99,6 @@ private:
     bool start;//启动信号
     //启动初始升空部分，接收到信号后直接启动
     void publish_initial_tra();
+
+    bool landed;//准备着陆
 };
