@@ -3,6 +3,7 @@
 #include <geometry_msgs/msg/pose_stamped.hpp>
 #include <nav_msgs/msg/path.hpp>
 #include "px4_msgs/msg/vehicle_odometry.hpp"
+#include "std_msgs/msg/bool.hpp"
 
 #include "compute/astar.hpp"
 #include "compute/mini_snap.hpp"
@@ -33,8 +34,13 @@ public:
             std::bind(&MapGridNode::poscallback, this, std::placeholders::_1)
         );
         pos_now_ = {0, 0};
-        first_place = {0, 0, 0};
-        if_initial_place = true;
+        first_place = {0.0, 0.0, 0.5};// 起点就是0，0
+
+        end = false;
+        end_subscription = this->create_subscription<std_msgs::msg::Bool>(
+            "/START", 10,
+            std::bind(&MapGridNode::end_callback, this, std::placeholders::_1)
+        );
     }
 
 private:
@@ -74,8 +80,13 @@ private:
     void poscallback(const px4_msgs::msg::VehicleOdometry::SharedPtr msg);
     //还要一个初始位置
     std::vector<float> first_place;
-    bool if_initial_place;
 
     //设定无人机高度
     double height = 0.5;
+
+    //结束
+    //需要设定启动信号，接收、
+    rclcpp::Subscription<std_msgs::msg::Bool>::SharedPtr end_subscription;
+    void end_callback(const std_msgs::msg::Bool::SharedPtr msg);
+    bool end;//结束
 };

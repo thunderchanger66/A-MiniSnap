@@ -62,6 +62,7 @@ public:
     }
 
     void arm();
+    void disarm();
 
 private:
     rclcpp::TimerBase::SharedPtr timer_;

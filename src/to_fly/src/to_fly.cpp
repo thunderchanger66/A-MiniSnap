@@ -30,6 +30,11 @@ void ToFly::arm() {
 	RCLCPP_INFO(this->get_logger(), "Arm command send");
 }
 
+void ToFly::disarm() {
+    publish_vehicle_command(px4_msgs::msg::VehicleCommand::VEHICLE_CMD_COMPONENT_ARM_DISARM, 0.0);
+    RCLCPP_INFO(this->get_logger(), "Disarm command send");
+}
+
 void ToFly::publish_trajectory_setpoint()
 {
     if (x_pos_.empty() || y_pos_.empty() || z_pos_.empty()) {
@@ -43,9 +48,17 @@ void ToFly::publish_trajectory_setpoint()
     //RCLCPP_INFO(this->get_logger(), "Position is %f, %f, %f\n", msg.position[0], msg.position[1], msg.position[2]);
     traj_index++;
 	msg.yaw = std::atan2(y_pos_[idx], x_pos_[idx]); // [-PI:PI]
+
+    if (!start && (std::abs(y_pos_[idx]) < 0.1) && (std::abs(x_pos_[idx]) < 0.1)) {
+        msg.position = {0.0, 0.0, 0.0};
+        msg.yaw = -3.14;
+    }
+    else if(!start && (std::abs(y_pos_[idx]) < 0.1) && (std::abs(x_pos_[idx]) < 0.1) && (std::abs(z_pos_[idx]) < 0.1)) {
+        disarm();
+    }
+
 	msg.timestamp = this->get_clock()->now().nanoseconds() / 1000;
 	trajectory_setpoint_publisher_->publish(msg);
-    //RCLCPP_INFO(this->get_logger(), "test\n");
 }
 
 void ToFly::path_callback(const nav_msgs::msg::Path::SharedPtr msg) {
@@ -69,6 +82,7 @@ void ToFly::path_callback(const nav_msgs::msg::Path::SharedPtr msg) {
 //启动信号
 void ToFly::start_callback(const std_msgs::msg::Bool::SharedPtr msg) {
     if (msg->data) start = true;
+    else if (!msg->data) start = false;
 }
 
 void ToFly::publish_initial_tra() {
