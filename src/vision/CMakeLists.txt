@@ -10,7 +10,7 @@ find_package(ament_cmake REQUIRED)
 find_package(rclcpp REQUIRED)
 
 install(
-  DIRECTORY launch maps rviz urdf
+  DIRECTORY launch maps rviz urdf models
   DESTINATION share/${PROJECT_NAME}
 )
 
